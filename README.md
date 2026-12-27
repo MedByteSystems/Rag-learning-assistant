@@ -1,21 +1,43 @@
 # RAG Scholar · Assistant de révision sur PDF
 
-[English](README.en.md) · [Installation](#installation) · [Architecture et API](rag-learning-assistant/README.md) · [Exemple de quiz](rag-learning-assistant/docs/images/quiz-mode.png) · [Indexation](rag-learning-assistant/docs/images/pdf-indexing.png)
+[English](README.en.md) · [Illustration du quiz](rag-learning-assistant/docs/images/quiz-mode.png) · [Installation](#installation)
 
-RAG Scholar répond aux questions d’un étudiant à partir de ses supports de cours et **cite les pages utilisées**. L’étudiant peut ainsi vérifier chaque explication dans le PDF d’origine, demander un résumé ou s’entraîner avec un quiz de cinq questions.
+## Comment retrouver l’explication exacte d’un cours ?
 
-FastAPI expose l’application. Ollama exécute localement les modèles de langage et de représentation vectorielle. ChromaDB retrouve les passages pertinents dans les documents importés.
+À la veille d’un examen, un étudiant se souvient d’un schéma sur la recherche documentaire, mais ignore dans quel chapitre il se trouve. Il cherche le mot « recherche » dans plusieurs PDF et obtient des dizaines de résultats. L’un des supports parle de « similarité » et un autre emploie le terme anglais *retrieval*.
+
+L’étudiant doit encore distinguer la définition du cours d’une explication générale trouvée ailleurs. **Comment poser une question avec ses propres mots, retrouver le passage qui justifie la réponse et vérifier qu’on l’a compris ?**
+
+## De la question à la révision
+
+RAG Scholar permet d’interroger des supports de cours locaux. Il recherche d’abord des passages proches de la question, puis les transmet à un modèle de langage qui rédige une explication. Cette méthode s’appelle la génération augmentée par recherche documentaire, ou **RAG**.
+
+Voici un parcours à essayer avec un cours qui traite du RAG. Les formulations ci-dessous sont des exemples de demandes.
+
+| Besoin | Demande de l’étudiant | Vérification possible |
+| --- | --- | --- |
+| Comprendre | « Pourquoi chercher des passages avant de produire une réponse ? » | Comparer l’explication aux références du PDF. |
+| Synthétiser | « Résume les étapes du RAG en distinguant l’indexation et la recherche. » | Vérifier que le résumé couvre les deux phases et identifier les points omis. |
+| S’entraîner | « Prépare un QCM de cinq questions sur la recherche vectorielle. » | Répondre au [quiz](rag-learning-assistant/docs/images/quiz-mode.png), puis revenir au cours pour vérifier les corrections. |
 
 ![Réponse de RAG Scholar à une question sur le RAG avec références aux pages des cours](rag-learning-assistant/docs/images/rag-answer.png)
 
-## Vérifier une réponse
+## Deux moments clés du traitement
 
-1. Importer un PDF contenant du texte exploitable et attendre la fin de l’indexation.
-2. Repérer une définition dans le document et demander à l’assistant d’expliquer la notion en deux phrases.
-3. Ouvrir la page citée et comparer chaque affirmation avec le texte du cours.
-4. Passer en mode quiz et demander cinq questions sur le même sujet.
+**À l’importation**, l’application extrait le texte du PDF et le découpe en passages qui se chevauchent. Chaque passage reçoit une représentation numérique de son sens, appelée vecteur. L’index local associe ce vecteur à son texte, au nom du fichier et à la page où il commence. [Voir l’indexation](rag-learning-assistant/docs/images/pdf-indexing.png).
 
-Les références indiquent les passages retrouvés. Le modèle peut interpréter un extrait de façon incorrecte. Une page numérisée sans couche de texte nécessite une reconnaissance optique de caractères avant l’importation.
+**À la question**, le système distingue une demande liée au cours d’une conversation générale. En mode documentaire, il représente la question dans le même espace numérique, retrouve les passages les plus proches et les fournit au modèle. La réponse présente des références regroupées par fichier et par page. Le dialogue peut ensuite se poursuivre avec une question complémentaire.
+
+Ollama exécute localement deux modèles aux rôles distincts. `nomic-embed-text` produit les vecteurs utilisés par ChromaDB. `llama3.2:3b` rédige le texte à partir des extraits sélectionnés.
+
+## Comment juger la qualité d’une réponse ?
+
+1. **Choisir une page témoin.** Repérer une définition dans un PDF contenant du texte, puis importer ce document.
+2. **Reformuler.** Poser la question sans reprendre exactement les termes de la définition. Vérifier si la bonne référence apparaît.
+3. **Examiner le passage.** Comparer les affirmations à la page indiquée et, si nécessaire, à la suivante. Un extrait peut traverser deux pages et le système référence sa page de départ.
+4. **Tester une limite.** Poser une question dont la réponse est absente du cours. Examiner si le modèle signale le manque d’information ou propose une affirmation sans preuve.
+
+Une page citée indique ce que le moteur a retrouvé. Elle ne garantit pas que chaque phrase est correcte. Le résumé dépend des passages sélectionnés et peut omettre des chapitres. Un PDF composé uniquement d’images doit être converti en texte par reconnaissance optique avant l’importation.
 
 ## Parcours d’une question dans le code
 
